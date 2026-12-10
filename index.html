@@ -384,7 +384,7 @@ function persist() {
 
 $("btnSettings").onclick = () => {
   const s = sync || {};
-  $("sOwner").value = s.owner || ""; $("sRepo").value = s.repo || ""; $("sPath").value = s.path || "tasks.json"; $("sToken").value = s.token || "";
+  $("sOwner").value = s.owner || "bssman80"; $("sRepo").value = s.repo || "todo-data"; $("sPath").value = s.path || "tasks.json"; $("sToken").value = s.token || "";
   $("dlgSettings").showModal();
 };
 $("btnCloseSettings").onclick = () => $("dlgSettings").close();
