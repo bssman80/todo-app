@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>요청 할일</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#2f6fed">
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --line:#e3e6ea; --text:#1d2329; --muted:#6b7580; --accent:#2f6fed; --done:#9aa3ad; --warn:#d9480f; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; background:var(--bg); color:var(--text); font-size:15px; }
+  header { display:flex; align-items:center; justify-content:space-between; padding:14px 20px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  header h1 { font-size:18px; margin:0; }
+  #syncStatus { font-size:13px; color:var(--muted); margin-right:10px; }
+  main { padding:12px; display:grid; grid-template-columns: 440px 1fr; gap:12px; align-items:start; }
+  main > section:first-child { position:sticky; top:62px; }
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; padding:8px; }
+    main > section:first-child { position:static; }
+    header { padding:10px 12px; flex-wrap:wrap; gap:6px; }
+    #btnDiagram { position:static; transform:none; order:3; width:100%; }
+    #syncStatus { display:none; }
+    .item { grid-template-columns: 24px 1fr; }
+    .item .actions { grid-column: 2; flex-direction:row; }
+  }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  h2 { font-size:15px; margin:0 0 12px; }
+  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+  input, textarea, select { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:6px; font:inherit; background:#fff; }
+  textarea { resize:vertical; }
+  #mailInput { height:130px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .grid2 label { margin-top:8px; }
+  .head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:16px; }
+  .head h2 { margin:0; }
+  .head .btns { display:flex; gap:6px; }
+  button { white-space:nowrap; font:inherit; padding:8px 14px; border-radius:6px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button.small { padding:4px 8px; font-size:13px; }
+  .row { display:flex; gap:8px; margin-top:10px; }
+  .row > * { flex:1; }
+  .toolbar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  .toolbar input { flex:1; min-width:160px; }
+  .toolbar select { width:auto; }
+  .item { border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:10px; display:grid; grid-template-columns: 28px 1fr auto; gap:10px; align-items:start; }
+  .item input[type=checkbox] { width:20px; height:20px; margin-top:2px; cursor:pointer; }
+  .item.done { background:#fdecec; border-color:#f3b4b4; }
+  .item.done .main { color:#c92a2a; }
+  .item.done .meta b { color:#e07070; }
+  .item.done .title { text-decoration: line-through; }
+  .item.done .date { color:#c92a2a; }
+  .done-divider { font-size:13px; color:#c92a2a; margin:16px 0 8px; border-top:1px dashed #f3b4b4; padding-top:8px; }
+  #btnDiagram { position:absolute; left:50%; transform:translateX(-50%); }
+  .date { font-weight:600; }
+  .date.overdue { color:var(--warn); }
+  .date.today { color:var(--accent); }
+  .meta { font-size:14px; margin-top:4px; line-height:1.5; }
+  .meta b { color:var(--muted); font-weight:500; display:inline-block; min-width:74px; }
+  .content { white-space:pre-wrap; font-size:14px; margin-top:4px; }
+  .actions { display:flex; flex-direction:column; gap:4px; }
+  .empty { color:var(--muted); text-align:center; padding:30px 0; }
+  details.raw { margin-top:6px; font-size:13px; color:var(--muted); }
+  details.raw pre { white-space:pre-wrap; background:var(--bg); padding:8px; border-radius:6px; }
+  dialog { border:1px solid var(--line); border-radius:10px; width:min(520px, 92vw); }
+  .hint { font-size:12px; color:var(--muted); margin-top:6px; line-height:1.5; }
+  .counts { font-size:13px; color:var(--muted); margin-bottom:8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>요청 할일</h1>
+  <button class="primary" id="btnDiagram">구성도 만들기</button>
+  <div><span id="syncStatus">로컬 저장</span><button class="small" id="btnSettings">동기화 설정</button></div>
+</header>
+
+<main>
+  <section>
+    <h2>1. 메일 붙여넣기</h2>
+    <textarea id="mailInput" placeholder="요청 메일 본문을 여기에 붙여넣으세요"></textarea>
+    <div class="row"><button class="primary" id="btnParse">자동 분류</button><button id="btnClear">비우기</button></div>
+
+    <div class="head"><h2>2. 확인 후 저장</h2><div class="btns"><button class="primary" id="btnSave">할일 저장</button><button id="btnNew">새로 작성</button></div></div>
+    <input type="hidden" id="fId">
+    <label>작업 날짜</label>
+    <div class="row" style="margin-top:0"><input type="date" id="fDate"><input type="time" id="fTime"></div>
+    <div class="grid2">
+      <div><label>제목 / 고객</label><input id="fTitle"></div>
+      <div><label>연락처</label><input id="fPhone"></div>
+    </div>
+    <label>주소</label><input id="fAddr">
+    <label>설치 / 철거 장비</label><input id="fEquip">
+    <label>요청 내용</label><textarea id="fContent" rows="3"></textarea>
+  </section>
+
+  <section>
+    <h2>할일 목록</h2>
+    <div class="toolbar">
+      <input id="search" placeholder="검색 (주소, 장비, 내용)" style="flex:1">
+      <select id="filter"><option value="all">전체</option><option value="open">미완료</option><option value="done">완료</option></select>
+    </div>
+    <div class="counts" id="counts"></div>
+    <div id="list"></div>
+    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:10px">
+      <button class="small" id="btnExport">백업 받기</button>
+      <button class="small" id="btnImport">백업 불러오기</button>
+      <input type="file" id="importFile" accept=".json" hidden>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlgSettings">
+  <h2>회사/집 PC 동기화 (GitHub 비공개 저장소)</h2>
+  <div class="hint">할일 데이터를 비공개 저장소의 파일 하나에 저장합니다. 각 PC에서 한 번만 입력하면 그 브라우저에 기억됩니다. 토큰은 데이터 저장소 하나에 Contents 읽기/쓰기 권한만 준 fine-grained 토큰을 쓰세요.</div>
+  <label>GitHub 아이디</label><input id="sOwner" placeholder="예: mygithubid">
+  <label>데이터 저장소 이름 (비공개)</label><input id="sRepo" placeholder="예: todo-data">
+  <label>파일 경로</label><input id="sPath" value="tasks.json">
+  <label>토큰</label><input id="sToken" type="password" placeholder="github_pat_...">
+  <div class="row"><button class="primary" id="btnSaveSettings">저장 후 불러오기</button><button id="btnOffSync">동기화 끄기</button><button id="btnCloseSettings">닫기</button></div>
+</dialog>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const LS_TASKS = "reqtodo.tasks", LS_SYNC = "reqtodo.sync";
+let tasks = JSON.parse(localStorage.getItem(LS_TASKS) || "[]");
+let sync = JSON.parse(localStorage.getItem(LS_SYNC) || "null");
+let remoteSha = null;
+
+/* ---------- 메일 자동 분류 ---------- */
+const EQUIP_WORDS = ["CCTV","카메라","DVR","NVR","공유기","라우터","스위치","허브","AP","모뎀","셋톱박스","셋탑","인터넷","전화기","인터폰","도어락","출입통제","에어컨","실외기","보일러","정수기","프린터","복합기","PC","컴퓨터","노트북","모니터","TV","서버","UPS","랜선","LAN","광케이블","단말기","POS","키오스크","센서","경보기","태양광","충전기"];
+const LABELS = {
+  date: ["설치일자","설치일","방문일자","방문일","작업일자","작업일","요청일자","희망일","일정","일시","날짜"],
+  addr: ["설치주소","설치장소","방문주소","주소","장소","위치","현장"],
+  equip: ["설치장비","설치품목","장비명","장비","품목","모델명","모델","제품"],
+  remove: ["철거장비","철거품목","회수장비","회수품목","철거","회수"],
+  phone: ["연락처","전화번호","핸드폰","휴대폰","담당자 연락처","고객 연락처","TEL","Tel"],
+  title: ["고객명","상호","업체명","고객","현장명","건명","제목"],
+  content: ["요청사항","요청내용","작업내용","내용","비고","특이사항","메모"]
+};
+
+function labeled(text, keys) {
+  for (const k of keys) {
+    const re = new RegExp("^[\\s\\-*•▶■□○●·\\d.)]*" + k.replace(/ /g,"\\s*") + "\\s*[:：\\]】)\\-]?\\s*(.+)$", "im");
+    const m = text.match(re);
+    if (m && m[1].trim()) return m[1].trim();
+  }
+  return "";
+}
+
+function pad(n){ return String(n).padStart(2,"0"); }
+function toISO(d){ return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+
+function parseDate(s, base) {
+  base = base || new Date();
+  let y, m, d, m2;
+  if ((m2 = s.match(/(20\d{2})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})/))) { y=+m2[1]; m=+m2[2]; d=+m2[3]; }
+  else if ((m2 = s.match(/(\d{2})\s*[.]\s*(\d{1,2})\s*[.]\s*(\d{1,2})(?!\d)/))) { y=2000+ +m2[1]; m=+m2[2]; d=+m2[3]; }
+  else if ((m2 = s.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/)) || (m2 = s.match(/(?<![\d.:])(\d{1,2})\s*[/.]\s*(\d{1,2})(?![\d.:/])/))) {
+    m=+m2[1]; d=+m2[2]; y=base.getFullYear();
+    const cand = new Date(y, m-1, d);
+    if (cand < new Date(base.getFullYear(), base.getMonth(), base.getDate()-60)) y++;
+  }
+  else if (/모레/.test(s)) { const t=new Date(base); t.setDate(t.getDate()+2); return {date:toISO(t), time:parseTime(s)}; }
+  else if (/내일/.test(s)) { const t=new Date(base); t.setDate(t.getDate()+1); return {date:toISO(t), time:parseTime(s)}; }
+  else if (/오늘|금일/.test(s)) { return {date:toISO(base), time:parseTime(s)}; }
+  if (!m || m<1 || m>12 || d<1 || d>31) return null;
+  return { date: y+"-"+pad(m)+"-"+pad(d), time: parseTime(s) };
+}
+
+function parseTime(s) {
+  let m = s.match(/(오전|오후|AM|PM|am|pm)?\s*(\d{1,2})\s*(?:시|:)\s*(\d{1,2})?\s*(?:분)?/);
+  if (!m) return "";
+  let h = +m[2], mi = m[3] ? +m[3] : 0;
+  if (/오후|PM|pm/.test(m[1]||"") && h < 12) h += 12;
+  if (/오전|AM|am/.test(m[1]||"") && h === 12) h = 0;
+  if (!m[1] && h >= 1 && h <= 6 && /시/.test(m[0])) h += 12; // "2시"는 보통 오후
+  if (h > 23 || mi > 59) return "";
+  return pad(h)+":"+pad(mi);
+}
+
+const ADDR_RE = /((?:서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주|충청|전라|경상)[가-힣]*\s+[^\n]{2,80}?(?:\d+(?:-\d+)?(?:번지)?|로|길|동|호|층)(?:[^\n]{0,40})?)/;
+const ADDR_RE2 = /([가-힣]+(?:시|군|구)\s+[가-힣0-9]+(?:로|길|동|읍|면)\s*[\d\-]+[^\n]{0,40})/;
+
+function parseMail(raw) {
+  const text = raw.replace(/\r/g,"");
+  const r = { date:"", time:"", title:"", addr:"", equip:"", phone:"", content:"" };
+
+  const dLine = labeled(text, LABELS.date);
+  let pd = dLine ? parseDate(dLine) : null;
+  if (!pd) {
+    // 본문 전체에서 첫 날짜 (메일 헤더의 '보낸 날짜' 줄은 제외)
+    const body = text.split("\n").filter(l => !/^(보낸\s*날짜|날짜|Date|Sent|발송)\s*[:：]/i.test(l.trim())).join("\n");
+    pd = parseDate(body);
+  }
+  if (pd) { r.date = pd.date; r.time = pd.time; }
+
+  r.addr = labeled(text, LABELS.addr);
+  if (!r.addr) {
+    r.addr = ((text.match(ADDR_RE) || text.match(ADDR_RE2) || [])[1] || "")
+      .split(/\s+(?=방문|설치|으로|에서|까지|부탁|요청|작업)|[.。]\s|(?<=[층호])에\s/)[0].replace(/(에|에서)$/, "").trim();
+  }
+
+  r.equip = labeled(text, LABELS.equip);
+  const rm = labeled(text, LABELS.remove);
+  if (rm) r.equip = (r.equip ? "설치: " + r.equip + " / " : "") + "철거: " + rm;
+  if (!r.equip) {
+    const found = [];
+    for (const w of EQUIP_WORDS) {
+      const re = new RegExp("([^\\s,]*" + w + "[^\\s,]*(?:\\s*\\d+\\s*(?:대|개|EA|ea|set|SET|식))?)");
+      const m = text.match(re);
+      if (m && !found.some(f => f.includes(m[1]))) found.push(m[1]);
+    }
+    r.equip = found.slice(0,5).join(", ");
+  }
+
+  r.phone = labeled(text, LABELS.phone);
+  if (!r.phone) r.phone = ((text.match(/0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}/) || [])[0] || "");
+
+  r.title = labeled(text, LABELS.title);
+  if (!r.title) r.title = (labeled(text, ["제목","Subject"]) || text.split("\n").map(s=>s.trim()).find(s => s && !/[:：]/.test(s)) || "").slice(0,60);
+
+  r.content = labeled(text, LABELS.content);
+  if (!r.content) {
+    const used = [r.addr, r.equip, r.phone, r.title].filter(Boolean);
+    r.content = text.split("\n").map(s=>s.trim())
+      .filter(s => s && !/^(보낸\s*사람|받는\s*사람|참조|보낸\s*날짜|From|To|Cc|Sent|Date|Subject|제목)\s*[:：]/i.test(s))
+      .filter(s => !used.some(u => s.includes(u) && s.length < u.length + 15))
+      .slice(0,6).join("\n");
+  }
+  return r;
+}
+
+/* ---------- 폼 ---------- */
+const F = ["Id","Date","Time","Title","Addr","Equip","Phone","Content"];
+function fillForm(o) { F.forEach(k => $("f"+k).value = o[k.toLowerCase()] || ""); }
+function readForm() { const o = {}; F.forEach(k => o[k.toLowerCase()] = $("f"+k).value.trim()); return o; }
+
+$("btnParse").onclick = () => {
+  const raw = $("mailInput").value;
+  if (!raw.trim()) return alertMsg("메일 본문을 먼저 붙여넣으세요");
+  fillForm(Object.assign(parseMail(raw), { id: "" }));
+};
+$("btnClear").onclick = () => { $("mailInput").value = ""; };
+$("btnNew").onclick = () => { fillForm({}); $("mailInput").value = ""; };
+$("btnSave").onclick = () => {
+  const o = readForm();
+  if (!o.title && !o.addr && !o.content) return alertMsg("내용이 비어 있습니다");
+  if (o.id) {
+    const t = tasks.find(t => t.id === o.id);
+    Object.assign(t, o, { updated: Date.now() });
+  } else {
+    o.id = Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+    o.done = false; o.created = Date.now(); o.updated = Date.now();
+    o.raw = $("mailInput").value.trim();
+    tasks.push(o);
+  }
+  fillForm({}); $("mailInput").value = "";
+  persist();
+};
+
+function alertMsg(m) { $("syncStatus").textContent = m; setTimeout(updateSyncLabel, 2500); }
+
+/* ---------- 목록 ---------- */
+function esc(s){ return String(s||"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+const WD = ["일","월","화","수","목","금","토"];
+
+function render() {
+  const q = $("search").value.trim().toLowerCase(), f = $("filter").value;
+  const today = toISO(new Date());
+  let list = tasks.filter(t => f === "all" || (f === "done") === !!t.done);
+  if (q) list = list.filter(t => [t.title,t.addr,t.equip,t.content,t.phone].join(" ").toLowerCase().includes(q));
+  list.sort((a,b) => (a.date||"9999") .localeCompare(b.date||"9999") || (a.time||"").localeCompare(b.time||""));
+  if (f === "done") list.reverse();
+  else if (f === "all") list = [...list.filter(t => !t.done), ...list.filter(t => t.done).reverse()]; // 완료 건은 아래로 (최근 완료가 위)
+
+  const open = tasks.filter(t => !t.done).length;
+  $("counts").textContent = `미완료 ${open}건 · 완료 ${tasks.length - open}건`;
+
+  let firstDone = f === "all" ? list.findIndex(t => t.done) : -1;
+  $("list").innerHTML = list.length ? list.map((t, i) => {
+    let dcls = "", dtxt = "날짜 미정";
+    if (t.date) {
+      const d = new Date(t.date + "T00:00");
+      dtxt = `${d.getMonth()+1}/${d.getDate()} (${WD[d.getDay()]})${t.time ? " " + t.time : ""}`;
+      if (!t.done && t.date < today) dcls = "overdue"; else if (t.date === today) dcls = "today";
+      if (t.date === today) dtxt = "오늘 " + dtxt;
+    }
+    return (i === firstDone ? `<div class="done-divider">완료 ${list.length - i}건</div>` : "") + `<div class="item ${t.done ? "done" : ""}">
+      <input type="checkbox" data-act="toggle" data-id="${t.id}" ${t.done ? "checked" : ""} title="완료">
+      <div class="main">
+        <div><span class="date ${dcls}">${esc(dtxt)}</span> <span class="title">${esc(t.title)}</span></div>
+        <div class="meta">
+          ${t.addr ? `<div><b>주소</b>${esc(t.addr)}</div>` : ""}
+          ${t.equip ? `<div><b>설치/철거</b>${esc(t.equip)}</div>` : ""}
+          ${t.phone ? `<div><b>연락처</b>${esc(t.phone)}</div>` : ""}
+        </div>
+        ${t.content ? `<div class="content">${esc(t.content)}</div>` : ""}
+        ${t.raw ? `<details class="raw"><summary>원본 메일</summary><pre>${esc(t.raw)}</pre></details>` : ""}
+      </div>
+      <div class="actions">
+        <button class="small" data-act="edit" data-id="${t.id}">수정</button>
+        <button class="small" data-act="del" data-id="${t.id}">삭제</button>
+      </div>
+    </div>`;
+  }).join("") : `<div class="empty">표시할 할일이 없습니다</div>`;
+}
+
+$("list").onclick = e => {
+  const el = e.target.closest("[data-act]"); if (!el) return;
+  const t = tasks.find(x => x.id === el.dataset.id); if (!t) return;
+  if (el.dataset.act === "toggle") { t.done = el.checked; t.doneAt = t.done ? Date.now() : null; t.updated = Date.now(); persist(); }
+  if (el.dataset.act === "edit") { fillForm(t); $("mailInput").value = t.raw || ""; window.scrollTo({top:0, behavior:"smooth"}); }
+  if (el.dataset.act === "del" && confirm("이 할일을 삭제할까요?")) { tasks = tasks.filter(x => x !== t); persist(); }
+};
+$("btnDiagram").onclick = () => alertMsg("구성도 만들기는 준비 중입니다");
+$("search").oninput = render;
+$("filter").onchange = render;
+
+/* ---------- 백업 ---------- */
+$("btnExport").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(tasks, null, 2)], {type:"application/json"}));
+  a.download = "할일백업_" + toISO(new Date()) + ".json"; a.click();
+};
+$("btnImport").onclick = () => $("importFile").click();
+$("importFile").onchange = async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!Array.isArray(data)) throw 0;
+    if (confirm(`${data.length}건을 불러옵니다. 같은 항목은 덮어씁니다.`)) { tasks = merge(tasks, data); persist(); }
+  } catch { alertMsg("백업 파일을 읽을 수 없습니다"); }
+  e.target.value = "";
+};
+
+/* ---------- 저장 / GitHub 동기화 ---------- */
+function merge(a, b) {
+  const map = new Map(a.map(t => [t.id, t]));
+  for (const t of b) { const o = map.get(t.id); if (!o || (t.updated||0) > (o.updated||0)) map.set(t.id, t); }
+  return [...map.values()];
+}
+function b64enc(s){ return btoa(String.fromCharCode(...new TextEncoder().encode(s))); }
+function b64dec(s){ return new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g,"")), c => c.charCodeAt(0))); }
+function apiUrl(){ return `https://api.github.com/repos/${encodeURIComponent(sync.owner)}/${encodeURIComponent(sync.repo)}/contents/${sync.path.split("/").map(encodeURIComponent).join("/")}`; }
+function headers(){ return { "Authorization": "Bearer " + sync.token, "Accept": "application/vnd.github+json" }; }
+function updateSyncLabel(){ $("syncStatus").textContent = sync ? "GitHub 동기화 켜짐" : "이 PC에만 저장 중"; }
+
+async function pull() {
+  if (!sync) return;
+  $("syncStatus").textContent = "불러오는 중…";
+  const res = await fetch(apiUrl() + "?t=" + Date.now(), { headers: headers(), cache: "no-store" });
+  if (res.status === 404) { remoteSha = null; updateSyncLabel(); return; }
+  if (!res.ok) throw new Error("불러오기 실패 (" + res.status + ")");
+  const j = await res.json();
+  remoteSha = j.sha;
+  const remote = JSON.parse(b64dec(j.content) || "[]");
+  tasks = merge(tasks, remote);
+  localStorage.setItem(LS_TASKS, JSON.stringify(tasks));
+  updateSyncLabel();
+}
+
+let pushing = Promise.resolve();
+async function push() {
+  if (!sync) return;
+  $("syncStatus").textContent = "저장 중…";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const body = { message: "update tasks " + new Date().toISOString(), content: b64enc(JSON.stringify(tasks, null, 1)) };
+    if (remoteSha) body.sha = remoteSha;
+    const res = await fetch(apiUrl(), { method: "PUT", headers: headers(), body: JSON.stringify(body) });
+    if (res.ok) { remoteSha = (await res.json()).content.sha; $("syncStatus").textContent = "저장됨 " + new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"}); return; }
+    if (res.status === 409 || res.status === 422) { await pull(); continue; } // 다른 PC에서 바뀜 → 합친 뒤 다시 저장
+    throw new Error("저장 실패 (" + res.status + ")");
+  }
+}
+
+function persist() {
+  localStorage.setItem(LS_TASKS, JSON.stringify(tasks));
+  render();
+  pushing = pushing.then(push).catch(err => { $("syncStatus").textContent = err.message; });
+}
+
+$("btnSettings").onclick = () => {
+  const s = sync || {};
+  $("sOwner").value = s.owner || ""; $("sRepo").value = s.repo || ""; $("sPath").value = s.path || "tasks.json"; $("sToken").value = s.token || "";
+  $("dlgSettings").showModal();
+};
+$("btnCloseSettings").onclick = () => $("dlgSettings").close();
+$("btnOffSync").onclick = () => { sync = null; localStorage.removeItem(LS_SYNC); updateSyncLabel(); $("dlgSettings").close(); };
+$("btnSaveSettings").onclick = async () => {
+  sync = { owner: $("sOwner").value.trim(), repo: $("sRepo").value.trim(), path: $("sPath").value.trim() || "tasks.json", token: $("sToken").value.trim() };
+  if (!sync.owner || !sync.repo || !sync.token) { alertMsg("아이디, 저장소, 토큰을 모두 입력하세요"); return; }
+  localStorage.setItem(LS_SYNC, JSON.stringify(sync));
+  $("dlgSettings").close();
+  try { await pull(); render(); await push(); } catch (err) { $("syncStatus").textContent = err.message; }
+};
+
+// 다른 PC에서 바꾼 내용 반영: 창으로 돌아올 때 다시 불러오기
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && sync) pull().then(render).catch(err => $("syncStatus").textContent = err.message);
+});
+
+updateSyncLabel();
+render();
+if (sync) pull().then(render).catch(err => $("syncStatus").textContent = err.message);
+</script>
+</body>
+</html>
